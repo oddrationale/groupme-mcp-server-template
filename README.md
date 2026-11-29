@@ -8,7 +8,7 @@ enough, and the copy keeps itself up to date.
 
 > **Just want it on your own computer?** You don't need this template. Run
 > `uvx groupme-mcp-server` from your MCP client instead; see
-> [Run it locally](https://github.com/oddrationale/groupme-mcp-server#run-it-locally).
+> [Run it locally](https://github.com/oddrationale/groupme-mcp-server#2a-run-it-on-your-computer).
 
 ## Set it up (about 5 minutes)
 
