@@ -1,0 +1,22 @@
+# Python dependencies are kept current by the daily Update workflow, not by
+# Dependabot. Dependabot only bumps the commit-pinned GitHub Actions the two
+# workflows use: once a month, minor and patch only, in one pull request.
+# Merging it is optional; the workflows keep working on the old pins.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7
+    commit-message:
+      prefix: "ci"
+      include: scope
+    groups:
+      actions:
+        patterns: ["*"]
+        update-types: [minor, patch]
+    ignore:
+      - dependency-name: "*"
+        update-types: [version-update:semver-major]

@@ -1,0 +1,14 @@
+[project]
+name = "my-groupme-mcp-server"
+version = "0.0.0"
+description = "My own deployment of groupme-mcp-server on FastMCP Gateway."
+readme = "README.md"
+requires-python = ">=3.13"
+# The Update workflow moves uv.lock to the newest release every day; this is
+# only the floor. See README.md before changing it.
+dependencies = ["groupme-mcp-server>=0.4.0"]
+
+[tool.uv]
+# Not a package: FastMCP Gateway only installs the dependencies and loads
+# server.py.
+package = false

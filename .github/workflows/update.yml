@@ -1,0 +1,72 @@
+# Keeps this deployment current with no manual work. Once a day it moves
+# uv.lock to the newest groupme-mcp-server release and the newest compatible
+# dependencies, checks that the server still loads, and pushes the result to
+# main; FastMCP Gateway redeploys on that push. If anything fails, nothing is
+# pushed and GitHub emails you about the failed run.
+name: Update
+
+on:
+  schedule:
+    - cron: "23 14 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Update dependencies
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # push the refreshed lockfile to main
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      # Other packages' releases must be 3 days old before they are used, so a
+      # broken or compromised upload has time to be yanked first.
+      # groupme-mcp-server itself is taken as soon as it is published. Keep
+      # these flags identical to the ones in check.yml.
+      - name: Re-resolve uv.lock
+        run: >-
+          uv lock --upgrade
+          --exclude-newer "3 days"
+          --exclude-newer-package groupme-mcp-server=false
+      - name: See whether anything changed
+        id: diff
+        run: |
+          if git diff --quiet -- uv.lock; then
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            echo "Already up to date."
+          else
+            echo "changed=true" >> "$GITHUB_OUTPUT"
+            git diff --stat -- uv.lock
+          fi
+      # The same install and load check FastMCP Gateway runs when it builds.
+      - name: Check the server still loads
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          uv sync --frozen --no-dev
+          uv run --frozen --no-dev fastmcp inspect -f fastmcp -o "$RUNNER_TEMP/server-info.json" server.py:mcp
+      - name: Push the update to main
+        if: steps.diff.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(uv export --frozen --no-dev --no-hashes --no-emit-project | sed -n 's/^groupme-mcp-server==//p')"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit --all --message "chore: update dependencies (groupme-mcp-server ${version})"
+          git push "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:${GITHUB_REF_NAME}"
+      # Runs after the push on purpose: a newer lockfile is never worse than the
+      # old one, but a known vulnerability with no fixed release yet should
+      # still turn this run red so you hear about it.
+      - name: Audit the runtime dependencies
+        run: |
+          uv export --frozen --no-dev --no-hashes --no-emit-project --output-file "$RUNNER_TEMP/requirements.txt"
+          uvx pip-audit@2.10.1 --no-deps --disable-pip --requirement "$RUNNER_TEMP/requirements.txt"
